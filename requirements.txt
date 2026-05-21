@@ -1,0 +1,13 @@
+loguru
+openai
+python-dotenv
+kokoro
+torch
+soundfile
+SpeechRecognition
+sounddevice
+pyaudio
+fastapi
+uvicorn
+python-multipart
+requests
