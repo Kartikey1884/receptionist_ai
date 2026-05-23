@@ -1,7 +1,6 @@
 loguru
 openai
 python-dotenv
-kokoro
 torch
 soundfile
 SpeechRecognition
