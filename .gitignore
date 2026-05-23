@@ -1,1 +1,8 @@
 .env
+__pycache__/
+*.pyc
+cert.pem
+key.pem
+.DS_Store
+*.mp3
+.gitignore.bak

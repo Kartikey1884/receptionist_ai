@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real Estate AI Voice Companion</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+
+        :root {
+            --bg-color: #0d0e12;
+            --card-bg: rgba(20, 22, 30, 0.6);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --primary: #7c4dff;
+            --primary-glow: rgba(124, 77, 255, 0.3);
+            --secondary: #00e5ff;
+            --secondary-glow: rgba(0, 229, 255, 0.3);
+            --text-main: #ffffff;
+            --text-muted: #9e9ebb;
+            --success: #00e676;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(124, 77, 255, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(0, 229, 255, 0.08) 0%, transparent 40%);
+            color: var(--text-main);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .dashboard-container {
+            max-width: 900px;
+            width: 100%;
+            border-radius: 24px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(16px);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .dashboard-header {
+            padding: 30px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            background: rgba(255, 255, 255, 0.01);
+        }
+
+        .main-title {
+            font-size: 2.2rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #ffffff 30%, #a580ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            font-size: 1rem;
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        /* Navigation Tabs */
+        .nav-tabs-custom {
+            display: flex;
+            justify-content: center;
+            padding: 15px 30px;
+            gap: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: all 0.25s ease;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+            border-color: rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .tab-btn.active {
+            color: #ffffff;
+            background: linear-gradient(135deg, var(--primary) 0%, rgba(124, 77, 255, 0.6) 100%);
+            border-color: var(--primary);
+            box-shadow: 0 0 15px var(--primary-glow);
+        }
+
+        .tab-content-container {
+            padding: 35px;
+        }
+
+        /* Direct Voice Call UI styling */
+        .voice-call-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        /* Glowing pulsing orb */
+        .voice-orb-container {
+            position: relative;
+            width: 140px;
+            height: 140px;
+            margin: 25px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .voice-orb {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            box-shadow: 0 0 30px var(--primary-glow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            color: white;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 2;
+        }
+
+        .voice-orb-pulse-1, .voice-orb-pulse-2 {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: var(--primary);
+            opacity: 0.25;
+            z-index: 1;
+            transform: scale(1);
+        }
+
+        /* Bouncing animated sound bars */
+        .sound-wave {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            height: 40px;
+            margin-top: 15px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .sound-wave.active {
+            opacity: 1;
+        }
+
+        .sound-bar {
+            width: 4px;
+            height: 8px;
+            background: var(--secondary);
+            border-radius: 2px;
+            transition: height 0.15s ease;
+        }
+
+        /* Bouncing animation keyframes for speech active */
+        @keyframes bounceBar {
+            0%, 100% { height: 8px; }
+            50% { height: 35px; }
+        }
+
+        .speaking .sound-bar:nth-child(1) { animation: bounceBar 0.6s ease-in-out infinite alternate; }
+        .speaking .sound-bar:nth-child(2) { animation: bounceBar 0.8s ease-in-out infinite alternate 0.1s; }
+        .speaking .sound-bar:nth-child(3) { animation: bounceBar 0.5s ease-in-out infinite alternate 0.2s; }
+        .speaking .sound-bar:nth-child(4) { animation: bounceBar 0.7s ease-in-out infinite alternate 0.15s; }
+        .speaking .sound-bar:nth-child(5) { animation: bounceBar 0.9s ease-in-out infinite alternate 0.3s; }
+        .speaking .sound-bar:nth-child(6) { animation: bounceBar 0.6s ease-in-out infinite alternate 0.05s; }
+        .speaking .sound-bar:nth-child(7) { animation: bounceBar 0.8s ease-in-out infinite alternate 0.25s; }
+
+        /* General listening pulse when connected but quiet */
+        @keyframes pulseOrb {
+            0% { transform: scale(1); box-shadow: 0 0 25px var(--primary-glow); }
+            50% { transform: scale(1.06); box-shadow: 0 0 35px var(--secondary-glow); }
+            100% { transform: scale(1); box-shadow: 0 0 25px var(--primary-glow); }
+        }
+
+        .active-call .voice-orb {
+            animation: pulseOrb 1.5s infinite ease-in-out;
+            background: linear-gradient(135deg, #00ff87 0%, var(--primary) 100%);
+        }
+
+        .speaking .voice-orb {
+            animation: pulseOrb 1.2s infinite ease-in-out;
+            background: linear-gradient(135deg, #ff1744 0%, var(--primary) 100%);
+        }
+
+        @keyframes ripple {
+            0% { transform: scale(1); opacity: 0.4; }
+            100% { transform: scale(1.8); opacity: 0; }
+        }
+
+        .active-call .voice-orb-pulse-1 {
+            animation: ripple 1.5s infinite linear;
+            background: var(--success);
+        }
+        .active-call .voice-orb-pulse-2 {
+            animation: ripple 1.5s infinite linear 0.75s;
+            background: var(--primary);
+        }
+
+        .speaking .voice-orb-pulse-1 {
+            animation: ripple 1.2s infinite linear;
+            background: #ff1744;
+        }
+
+        .call-status-badge {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            padding: 6px 16px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+        }
+
+        .call-status-badge.connected {
+            color: var(--success);
+            border-color: rgba(0, 230, 118, 0.2);
+            background: rgba(0, 230, 118, 0.05);
+        }
+
+        .call-status-badge.recording {
+            color: #ff1744;
+            border-color: rgba(255, 23, 68, 0.2);
+            background: rgba(255, 23, 68, 0.05);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+        }
+
+        .connected .status-dot {
+            background: var(--success);
+            box-shadow: 0 0 8px var(--success);
+            animation: blink 1.5s infinite;
+        }
+
+        .recording .status-dot {
+            background: #ff1744;
+            box-shadow: 0 0 8px #ff1744;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        /* Active Call Timer container */
+        .call-timer-wrapper {
+            margin-top: 10px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--success);
+            letter-spacing: 1px;
+            background: rgba(0, 230, 118, 0.05);
+            padding: 4px 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(0, 230, 118, 0.1);
+        }
+
+        /* Controls Panel */
+        .call-controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 25px;
+            justify-content: center;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .btn-premium {
+            border-radius: 12px;
+            padding: 12px 28px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        .btn-premium-start {
+            background: linear-gradient(135deg, var(--success) 0%, #00ff87 100%);
+            border: none;
+            color: #0c0d12;
+            box-shadow: 0 8px 20px rgba(0, 230, 118, 0.25);
+        }
+
+        .btn-premium-start:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px rgba(0, 230, 118, 0.35);
+            filter: brightness(1.1);
+        }
+
+        .btn-premium-end {
+            background: linear-gradient(135deg, #ff1744 0%, #d50000 100%);
+            border: none;
+            color: white;
+            box-shadow: 0 8px 20px rgba(255, 23, 68, 0.3);
+        }
+
+        .btn-premium-end:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px rgba(255, 23, 68, 0.4);
+            filter: brightness(1.1);
+        }
+
+        /* Transcription log */
+        .transcript-container {
+            width: 100%;
+            max-width: 650px;
+            height: 180px;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            margin-top: 30px;
+            padding: 15px;
+            overflow-y: auto;
+            text-align: left;
+            scroll-behavior: smooth;
+        }
+
+        .transcript-placeholder {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            text-align: center;
+            margin-top: 60px;
+            font-style: italic;
+        }
+
+        .message-bubble {
+            margin-bottom: 12px;
+            opacity: 0;
+            transform: translateY(10px);
+            animation: showBubble 0.3s forwards cubic-bezier(0.19, 1, 0.22, 1);
+        }
+
+        @keyframes showBubble {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-bubble .msg-role {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 2px;
+        }
+
+        .message-bubble.user .msg-role {
+            color: var(--secondary);
+            text-align: right;
+        }
+
+        .message-bubble.assistant .msg-role {
+            color: var(--primary);
+        }
+
+        .message-bubble .msg-content {
+            border-radius: 12px;
+            padding: 10px 14px;
+            font-size: 0.92rem;
+            line-height: 1.4;
+            max-width: 85%;
+            display: inline-block;
+        }
+
+        .message-bubble.user {
+            text-align: right;
+        }
+
+        .message-bubble.user .msg-content {
+            background: rgba(0, 229, 255, 0.1);
+            border: 1px solid rgba(0, 229, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .message-bubble.assistant .msg-content {
+            background: rgba(124, 77, 255, 0.1);
+            border: 1px solid rgba(124, 77, 255, 0.2);
+            color: #ffffff;
+        }
+
+        /* Voice settings panel */
+        .voice-settings {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 15px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 8px 16px;
+        }
+
+        .voice-settings label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .voice-select {
+            background: #181a20;
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            padding: 5px 12px;
+            font-size: 0.85rem;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .voice-select:focus {
+            border-color: var(--primary);
+        }
+
+        /* Phone calling specific styling */
+        .phone-call-wrapper {
+            max-width: 500px;
+            margin: 0 auto;
+            text-align: center;
+            padding: 10px 0;
+        }
+
+        .phone-form-group {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 25px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--card-border);
+            padding: 12px;
+            border-radius: 16px;
+        }
+
+        .country-select {
+            background: #181a20;
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+            padding: 10px;
+            outline: none;
+            cursor: pointer;
+            font-size: 0.95rem;
+        }
+
+        .phone-input {
+            flex-grow: 1;
+            background: rgba(0, 0, 0, 0.3);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+            padding: 10px 15px;
+            font-size: 0.95rem;
+            outline: none;
+            transition: all 0.25s ease;
+        }
+
+        .phone-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 10px rgba(124, 77, 255, 0.2);
+        }
+
+        .tab-pane {
+            display: none;
+        }
+
+        .tab-pane.active {
+            display: block;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Notification Toast styles */
+        .toast-notification {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: rgba(24, 26, 32, 0.9);
+            border: 1px solid var(--primary);
+            color: white;
+            padding: 16px 24px;
+            border-radius: 14px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            backdrop-filter: blur(10px);
+        }
+
+        .toast-notification.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast-icon {
+            font-size: 1.2rem;
+            color: var(--success);
+        }
+
+        .toast-icon.error {
+            color: #ff1744;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-container">
+        <div class="dashboard-header">
+            <h1 class="main-title">Real Estate AI Voice Companion</h1>
+            <p class="subtitle">Interact with our smart property assistant instantly 24/7</p>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="nav-tabs-custom">
+            <button class="tab-btn active" onclick="switchTab('webrtc-pane', this)">
+                <i class="fas fa-desktop"></i> Talk to AI Live (Browser Call)
+            </button>
+            <button class="tab-btn" onclick="switchTab('phone-pane', this)">
+                <i class="fas fa-phone-alt"></i> Outbound Call (Twilio)
+            </button>
+        </div>
+
+        <div class="tab-content-container">
+            <!-- Direct Voice Call Pane (True Continuous Web Call) -->
+            <div id="webrtc-pane" class="tab-pane active">
+                <div class="voice-call-wrapper">
+                    <!-- Voice selection parameter -->
+                    <div class="voice-settings">
+                        <label for="webrtc-voice-select">Companion Voice:</label>
+                        <select id="webrtc-voice-select" class="voice-select">
+                            <option value="alloy">English (US Female - Jenny)</option>
+                            <option value="ash">English (US Male - Guy)</option>
+                            <option value="ballad">English (IN Female - Neerja)</option>
+                            <option value="coral">English (IN Male - Prabhat)</option>
+                        </select>
+                    </div>
+
+                    <!-- Voice Orb Visualization (glowing when active call) -->
+                    <div id="voice-wave-container" class="voice-orb-container" onclick="toggleWebCall()">
+                        <div class="voice-orb-pulse-1"></div>
+                        <div class="voice-orb-pulse-2"></div>
+                        <div class="voice-orb" id="orb-inner">
+                            <i class="fas fa-phone-alt"></i>
+                        </div>
+                    </div>
+
+                    <!-- Bouncing sound waves -->
+                    <div id="sound-wave" class="sound-wave">
+                        <div class="sound-bar"></div>
+                        <div class="sound-bar"></div>
+                        <div class="sound-bar"></div>
+                        <div class="sound-bar"></div>
+                        <div class="sound-bar"></div>
+                        <div class="sound-bar"></div>
+                        <div class="sound-bar"></div>
+                    </div>
+
+                    <div id="call-timer-container" class="call-timer-wrapper d-none mb-3">
+                        <i class="fas fa-clock me-1"></i> <span id="call-timer">00:00</span>
+                    </div>
+
+                    <div id="call-badge" class="call-status-badge">
+                        <span class="status-dot"></span>
+                        <span id="webrtc-status">Click "Start Web Call" to talk hands-free</span>
+                    </div>
+
+                    <!-- Call controls buttons -->
+                    <div class="call-controls">
+                        <button id="webrtc-toggle-btn" class="btn btn-premium btn-premium-start w-100" onclick="toggleWebCall()">
+                            <i class="fas fa-phone-alt"></i> Start Web Call
+                        </button>
+                    </div>
+
+                    <!-- Live Dialogue Transcript -->
+                    <div class="transcript-container" id="live-transcript">
+                        <div id="transcript-placeholder" class="transcript-placeholder">
+                            Live voice conversation transcripts will display here in real time...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Outbound Twilio Call Pane -->
+            <div id="phone-pane" class="tab-pane">
+                <div class="phone-call-wrapper">
+                    <p class="text-center text-muted mb-4" style="font-size: 0.95rem;">
+                        Enter your mobile number, and our automated real estate AI agent will place an outbound call to your phone.
+                    </p>
+
+                    <div class="phone-form-group">
+                        <select id="country-select" class="country-select">
+                            <option value="+91">🇮🇳 India (+91)</option>
+                            <option value="+1">🇺🇸 USA (+1)</option>
+                            <option value="+44">🇬🇧 UK (+44)</option>
+                            <option value="+61">🇦🇺 Australia (+61)</option>
+                            <option value="+86">🇨🇳 China (+86)</option>
+                            <option value="+49">🇩🇪 Germany (+49)</option>
+                            <option value="+33">🇫🇷 France (+33)</option>
+                            <option value="+81">🇯🇵 Japan (+81)</option>
+                            <option value="+7">🇷🇺 Russia (+7)</option>
+                            <option value="+55">🇧🇷 Brazil (+55)</option>
+                        </select>
+                        <input type="tel" id="phone-input" class="phone-input" placeholder="Enter phone number">
+                    </div>
+
+                    <button class="btn btn-premium btn-premium-start w-100 py-3" onclick="makeCall()">
+                        <i class="fas fa-phone-volume"></i> Initiate Outbound Phone Call
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Customized Premium Notification Toast -->
+    <div id="custom-toast" class="toast-notification">
+        <i id="toast-icon" class="fas fa-check-circle toast-icon"></i>
+        <span id="toast-msg">Notification Message</span>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Tab switching logic
+        function switchTab(paneId, btn) {
+            // Deactivate all tabs
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+            
+            // Activate target tab
+            btn.classList.add('active');
+            document.getElementById(paneId).classList.add('active');
+
+            // Reset active calling session if leaving
+            if (paneId !== 'webrtc-pane' && isCalling) {
+                stopWebCall();
+            }
+        }
+
+        // Phone call input logic
+        document.addEventListener('DOMContentLoaded', function() {
+            const countrySelect = document.getElementById('country-select');
+            const phoneInput = document.getElementById('phone-input');
+            
+            phoneInput.value = countrySelect.value;
+            countrySelect.addEventListener('change', function() {
+                phoneInput.value = this.value;
+                phoneInput.focus();
+            });
+        });
+
+        // Twilio outbound calling API integration
+        function makeCall() {
+            const countryCode = document.getElementById('country-select').value;
+            const phoneInput = document.getElementById('phone-input').value.trim();
+
+            const cleanPhoneInput = phoneInput.startsWith(countryCode)
+                ? phoneInput.substring(countryCode.length)
+                : phoneInput;
+
+            const fullPhoneNumber = countryCode + cleanPhoneInput.replace(/\D/g, '');
+
+            if (cleanPhoneInput.replace(/\D/g, '').length < 5) {
+                showToast('Please enter a valid phone number', true);
+                return;
+            }
+
+            showToast('Initiating Twilio Outbound Call...', false);
+
+            fetch('/make-call', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ phone_number: fullPhoneNumber, agent: "string" })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Server connection error');
+                }
+                return response.json();
+            })
+            .then(data => {
+                showToast('Phone call placed successfully!', false);
+            })
+            .catch(error => {
+                showToast('Failed to place phone call. Please verify API configuration.', true);
+                console.error('Twilio outbound call failed:', error);
+            });
+        }
+
+        // Continuous Web Calling State
+        let isCalling = false;
+        let isSpeaking = false;
+        let isBotSpeaking = false;
+        let isUserInterrupting = false;
+        let pendingInterrupt = false;
+        let silenceTimer = null;
+        let interruptStartTime = null;
+        let interruptSilenceTimer = null;
+        let recordedSamples = [];
+        let speechActiveFrames = 0;
+        let interruptActiveFrames = 0;
+
+        // Audio Capturing Nodes
+        let audioCtx = null;
+        let processor = null;
+        let input = null;
+        let mediaStream = null;
+        let activeAudio = null;
+
+        // VAD parameters
+        const THRESHOLD = 0.025; // RMS threshold for clear voice input
+        const SILENCE_DURATION = 3000; // 3 seconds of silence before automatically sending audio
+        const MIN_SPEECH_DURATION = 350; // Minimum speech duration before sending
+        const SAMPLE_RATE = 16000;
+        const SPEECH_FRAMES_TO_START = 3; // require a few active frames before starting capture
+        const MAX_INTERRUPT_SILENCE_DURATION = 1200; // shorter silence threshold for interruption finalization
+
+        // Call Timer Variables
+        let callTimerInterval = null;
+        let recordingStartTime = null;
+        let callStartTime = null;
+
+        function toggleWebCall() {
+            if (!isCalling) {
+                startWebCall();
+            } else {
+                stopWebCall();
+            }
+        }
+
+        async function startWebCall() {
+            isCalling = true;
+            recordedSamples = [];
+            isSpeaking = false;
+
+            const statusText = document.getElementById("webrtc-status");
+            const callBadge = document.getElementById("call-badge");
+            const voiceWave = document.getElementById("voice-wave-container");
+            const soundWave = document.getElementById("sound-wave");
+            const toggleBtn = document.getElementById("webrtc-toggle-btn");
+            const orbInner = document.getElementById("orb-inner");
+            const transcriptPlaceholder = document.getElementById("transcript-placeholder");
+
+            if (transcriptPlaceholder) {
+                transcriptPlaceholder.remove();
+            }
+
+            statusText.innerText = "Connecting microphone...";
+            toggleBtn.disabled = true;
+
+            try {
+                // Request mic stream
+                mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SAMPLE_RATE });
+                input = audioCtx.createMediaStreamSource(mediaStream);
+
+                // Setup Web Audio Analyser node to check volume levels for browser-side VAD
+                const analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 512;
+                input.connect(analyser);
+
+                // Collect audio samples in ScriptProcessor
+                processor = audioCtx.createScriptProcessor(2048, 1, 1);
+                input.connect(processor);
+                processor.connect(audioCtx.destination);
+
+                const dataArray = new Float32Array(analyser.frequencyBinCount);
+
+                processor.onaudioprocess = (e) => {
+                    if (!isCalling) return;
+                    const inputData = e.inputBuffer.getChannelData(0);
+
+                    // Compute RMS volume
+                    analyser.getFloatTimeDomainData(dataArray);
+                    let sum = 0;
+                    for (let i = 0; i < dataArray.length; i++) {
+                        sum += dataArray[i] * dataArray[i];
+                    }
+                    const rms = Math.sqrt(sum / dataArray.length);
+
+                    // If the bot is speaking, stop playback and capture the interrupt
+                    if (isBotSpeaking) {
+                        if (rms > THRESHOLD) {
+                            interruptActiveFrames += 1;
+                            if (!isUserInterrupting && interruptActiveFrames >= SPEECH_FRAMES_TO_START) {
+                                isUserInterrupting = true;
+                                pendingInterrupt = true;
+                                interruptStartTime = Date.now();
+                                console.log("User interrupting during bot speech...");
+
+                                // Stop current bot playback immediately
+                                if (activeAudio && !activeAudio.paused) {
+                                    activeAudio.pause();
+                                    activeAudio = null;
+                                }
+                                isBotSpeaking = false;
+                                isSpeaking = true;
+                                recordingStartTime = Date.now();
+                                recordedSamples = [];
+                                statusText.innerText = "Listening...";
+                                callBadge.className = "call-status-badge recording";
+                                voiceWave.className = "voice-orb-container active-call speaking";
+                                soundWave.className = "sound-wave active speaking";
+                            }
+                            if (isUserInterrupting) {
+                                recordedSamples.push(new Float32Array(inputData));
+                                if (interruptSilenceTimer) {
+                                    clearTimeout(interruptSilenceTimer);
+                                    interruptSilenceTimer = null;
+                                }
+                            }
+                        } else {
+                            interruptActiveFrames = 0;
+                            if (isUserInterrupting && !interruptSilenceTimer) {
+                                interruptSilenceTimer = setTimeout(() => {
+                                    const interruptDuration = interruptStartTime ? Date.now() - interruptStartTime : 0;
+                                    if (interruptDuration < MIN_SPEECH_DURATION) {
+                                        console.log("Bot-speech interruption was too short, ignoring noise.");
+                                        isUserInterrupting = false;
+                                        recordedSamples = [];
+                                        interruptStartTime = null;
+                                    } else {
+                                        console.log("Bot-speech interruption ended, sending new user audio.");
+                                        isUserInterrupting = false;
+                                        interruptStartTime = null;
+                                        if (silenceTimer) {
+                                            clearTimeout(silenceTimer);
+                                            silenceTimer = null;
+                                        }
+                                        sendRecordedSpeech();
+                                    }
+                                    interruptSilenceTimer = null;
+                                }, MAX_INTERRUPT_SILENCE_DURATION);
+                            }
+                        }
+                        return;
+                    }
+
+                    // Normal speech capture when bot is not speaking
+                    if (rms > THRESHOLD) {
+                        speechActiveFrames += 1;
+                        if (!isSpeaking && speechActiveFrames >= SPEECH_FRAMES_TO_START) {
+                            isSpeaking = true;
+                            recordingStartTime = Date.now();
+                            console.log("Speech detected...");
+                            statusText.innerText = "Listening...";
+                            callBadge.className = "call-status-badge recording";
+                            voiceWave.className = "voice-orb-container active-call speaking";
+                            soundWave.className = "sound-wave active speaking";
+                        }
+                        // Clear silence countdown timer
+                        if (silenceTimer) {
+                            clearTimeout(silenceTimer);
+                            silenceTimer = null;
+                        }
+                    } else {
+                        speechActiveFrames = 0;
+                        // User is silent
+                        if (isSpeaking && !silenceTimer) {
+                            // Start silence countdown timer
+                            silenceTimer = setTimeout(() => {
+                                const speechDuration = recordingStartTime ? Date.now() - recordingStartTime : 0;
+                                if (speechDuration < MIN_SPEECH_DURATION) {
+                                    console.log("Short noise detected, keeping listening.");
+                                    silenceTimer = null;
+                                    return;
+                                }
+                                console.log("Silence detected. Committing speech chunk...");
+                                isSpeaking = false;
+                                recordingStartTime = null;
+                                silenceTimer = null;
+                                sendRecordedSpeech();
+                            }, SILENCE_DURATION);
+                        }
+                    }
+
+                    // Save mic samples while user is actively speaking
+                    if (isSpeaking) {
+                        recordedSamples.push(new Float32Array(inputData));
+                    }
+                };
+
+                // UI Call Status Active Update
+                statusText.innerText = "Call Connected. Start talking!";
+                callBadge.className = "call-status-badge connected";
+                voiceWave.className = "voice-orb-container active-call";
+                soundWave.className = "sound-wave active";
+                toggleBtn.className = "btn btn-premium btn-premium-end w-100";
+                toggleBtn.innerHTML = '<i class="fas fa-phone-slash"></i> End Web Call';
+                orbInner.innerHTML = '<i class="fas fa-phone-slash"></i>';
+
+                startCallTimer();
+                showToast("Web Call Connected!", false);
+
+            } catch (err) {
+                console.error("Continuous Web Call Start failed:", err);
+                showToast("Microphone capture failed: " + err.message, true);
+                stopWebCall();
+            } finally {
+                toggleBtn.disabled = false;
+            }
+        }
+
+        async function sendRecordedSpeech() {
+            if (recordedSamples.length === 0) return;
+
+            const samplesToSend = recordedSamples;
+            recordedSamples = []; // Clear immediately to protect against race conditions
+
+            const statusText = document.getElementById("webrtc-status");
+            const voiceWave = document.getElementById("voice-wave-container");
+            const soundWave = document.getElementById("sound-wave");
+            const callBadge = document.getElementById("call-badge");
+
+            statusText.innerText = "AI is thinking...";
+            callBadge.className = "call-status-badge connected";
+            voiceWave.className = "voice-orb-container active-call";
+            soundWave.className = "sound-wave active";
+
+            try {
+                // Encode floating samples to standard WAV Blob
+                const wavBlob = buildWavBlob(samplesToSend);
+                const voiceSelect = document.getElementById("webrtc-voice-select").value;
+
+                const formData = new FormData();
+                formData.append("file", wavBlob, "voice_input.wav");
+                formData.append("voice", voiceSelect);
+
+                if (pendingInterrupt) {
+                    formData.append("interrupted", "true");
+                }
+                const response = await fetch("/voice-chat", {
+                    method: "POST",
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const errObj = await response.json();
+                    throw new Error(errObj.error || "Speech loop error");
+                }
+
+                pendingInterrupt = false;
+                const result = await response.json();
+
+                // Append speech dialogue bubbles
+                appendMessageBubble("user", result.user_transcript);
+                appendMessageBubble("assistant", result.ai_response);
+
+                // Play reply MP3
+                if (isCalling) {
+                    playResponseAudio(result.audio_url);
+                }
+
+            } catch (err) {
+                console.error("Voice chat exchange transaction failed:", err);
+                if (isCalling) {
+                    statusText.innerText = "Ready to talk";
+                    showToast(err.message, true);
+                }
+            }
+        }
+
+        // Response audio playback with visual synchronization
+        function playResponseAudio(url) {
+            if (!isCalling) return;
+
+            const statusText = document.getElementById("webrtc-status");
+            const voiceWave = document.getElementById("voice-wave-container");
+            const soundWave = document.getElementById("sound-wave");
+
+            activeAudio = new Audio(url);
+            isBotSpeaking = true;
+            if (silenceTimer) {
+                clearTimeout(silenceTimer);
+                silenceTimer = null;
+            }
+            isSpeaking = false;
+            recordingStartTime = null;
+
+            activeAudio.onplay = () => {
+                statusText.innerText = "AI is speaking...";
+                voiceWave.className = "voice-orb-container active-call speaking";
+                soundWave.className = "sound-wave active speaking";
+            };
+
+            activeAudio.onended = () => {
+                isBotSpeaking = false;
+                activeAudio = null;
+                if (isCalling) {
+                    statusText.innerText = "Ready to talk";
+                    voiceWave.className = "voice-orb-container active-call";
+                    soundWave.className = "sound-wave active";
+                }
+            };
+
+            activeAudio.onerror = () => {
+                isBotSpeaking = false;
+                activeAudio = null;
+                if (isCalling) {
+                    statusText.innerText = "Ready to talk";
+                    voiceWave.className = "voice-orb-container active-call";
+                    soundWave.className = "sound-wave active";
+                    showToast("Failed to play AI audio response.", true);
+                }
+            };
+
+            activeAudio.play().catch(err => {
+                console.error("Audio playback failed:", err);
+                activeAudio = null;
+                if (isCalling) {
+                    statusText.innerText = "Ready to talk";
+                    voiceWave.className = "voice-orb-container active-call";
+                    soundWave.className = "sound-wave active";
+                    showToast("Audio playback blocked or failed.", true);
+                }
+            });
+        }
+
+        function stopWebCall() {
+            isCalling = false;
+            isSpeaking = false;
+            recordedSamples = [];
+
+            if (silenceTimer) {
+                clearTimeout(silenceTimer);
+                silenceTimer = null;
+            }
+
+            // Stop Microphone stream
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+
+            // Disconnect Audio Context
+            if (processor) {
+                processor.disconnect();
+                processor = null;
+            }
+            if (input) {
+                input.disconnect();
+                input = null;
+            }
+            if (audioCtx) {
+                audioCtx.close();
+                audioCtx = null;
+            }
+
+            // Halt audio response playbacks
+            if (activeAudio) {
+                activeAudio.pause();
+                activeAudio = null;
+            }
+
+            // Reset UI states
+            const statusText = document.getElementById("webrtc-status");
+            const callBadge = document.getElementById("call-badge");
+            const voiceWave = document.getElementById("voice-wave-container");
+            const soundWave = document.getElementById("sound-wave");
+            const toggleBtn = document.getElementById("webrtc-toggle-btn");
+            const orbInner = document.getElementById("orb-inner");
+
+            statusText.innerText = "Call ended.";
+            callBadge.className = "call-status-badge";
+            voiceWave.className = "voice-orb-container";
+            soundWave.className = "sound-wave";
+            toggleBtn.className = "btn btn-premium btn-premium-start w-100";
+            toggleBtn.innerHTML = '<i class="fas fa-phone-alt"></i> Start Web Call';
+            orbInner.innerHTML = '<i class="fas fa-phone-alt"></i>';
+            toggleBtn.disabled = false;
+
+            stopCallTimer();
+            showToast("Web Call Disconnected", false);
+        }
+
+        // WAV construction helper
+        function buildWavBlob(chunks) {
+            let totalLength = 0;
+            for (let chunk of chunks) {
+                totalLength += chunk.length;
+            }
+            
+            let merged = new Float32Array(totalLength);
+            let offset = 0;
+            for (let chunk of chunks) {
+                merged.set(chunk, offset);
+                offset += chunk.length;
+            }
+            
+            let pcm = new Int16Array(merged.length);
+            for (let i = 0; i < merged.length; i++) {
+                let s = Math.max(-1, Math.min(1, merged[i]));
+                pcm[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+            }
+            
+            let wavBuffer = new ArrayBuffer(44 + pcm.length * 2);
+            let view = new DataView(wavBuffer);
+            
+            // RIFF header
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + pcm.length * 2, true);
+            writeString(view, 8, 'WAVE');
+            writeString(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true); // Raw PCM
+            view.setUint16(22, 1, true); // Mono channel
+            view.setUint32(24, 16000, true); // 16kHz
+            view.setUint32(28, 32000, true); // Byte rate (16000 * 2)
+            view.setUint16(32, 2, true); // Block align
+            view.setUint16(34, 16, true); // 16-bit samples
+            writeString(view, 36, 'data');
+            view.setUint32(40, pcm.length * 2, true);
+            
+            let offsetWav = 44;
+            for (let i = 0; i < pcm.length; i++, offsetWav += 2) {
+                view.setInt16(offsetWav, pcm[i], true);
+            }
+            
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+
+        // Active Call Duration Timer logic
+        function startCallTimer() {
+            callStartTime = Date.now();
+            const callTimer = document.getElementById("call-timer");
+            const callTimerContainer = document.getElementById("call-timer-container");
+
+            callTimerContainer.classList.remove("d-none");
+
+            callTimerInterval = setInterval(() => {
+                const elapsed = Date.now() - callStartTime;
+                const secs = Math.floor((elapsed / 1000) % 60).toString().padStart(2, '0');
+                const mins = Math.floor((elapsed / 60000) % 60).toString().padStart(2, '0');
+                callTimer.innerText = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function stopCallTimer() {
+            if (callTimerInterval) {
+                clearInterval(callTimerInterval);
+                callTimerInterval = null;
+            }
+            document.getElementById("call-timer-container").classList.add("d-none");
+            document.getElementById("call-timer").innerText = "00:00";
+        }
+
+        // Helper function to dynamically add message bubbles
+        function appendMessageBubble(role, text) {
+            const transcriptContainer = document.getElementById("live-transcript");
+            const bubble = document.createElement("div");
+            bubble.className = `message-bubble ${role}`;
+
+            const label = document.createElement("div");
+            label.className = "msg-role";
+            label.innerText = role === "user" ? "You" : "AI Agent";
+
+            const content = document.createElement("div");
+            content.className = "msg-content";
+            content.innerText = text || "...";
+
+            bubble.appendChild(label);
+            bubble.appendChild(content);
+            transcriptContainer.appendChild(bubble);
+
+            transcriptContainer.scrollTop = transcriptContainer.scrollHeight;
+            return bubble;
+        }
+
+        // Toast notification system
+        function showToast(message, isError) {
+            const toast = document.getElementById('custom-toast');
+            const icon = document.getElementById('toast-icon');
+            const msgEl = document.getElementById('toast-msg');
+
+            msgEl.textContent = message;
+            if (isError) {
+                icon.className = "fas fa-exclamation-circle toast-icon error";
+                toast.style.borderColor = "#ff1744";
+            } else {
+                icon.className = "fas fa-check-circle toast-icon";
+                toast.style.borderColor = "var(--primary)";
+            }
+
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
