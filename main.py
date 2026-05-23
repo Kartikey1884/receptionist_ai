@@ -4,16 +4,17 @@ import base64
 import asyncio
 import websockets
 import httpx
-import edge_tts
 from fastapi import FastAPI, WebSocket, Request, Body, UploadFile, File, Form
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.websockets import WebSocketDisconnect
 from dotenv import load_dotenv
 from models import CallRequest
 from temp_prompt import REAL_ESTATE_PROMPT
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
+# pyrefly: ignore [missing-import]
 from twilio.twiml.voice_response import VoiceResponse, Connect
+# pyrefly: ignore [missing-import]
 from twilio.rest import Client
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -43,6 +44,15 @@ GROQ_MODEL = os.getenv('GROQ_MODEL', 'llama-3.1-8b-instant')
 GROQ_MAX_TOKENS = int(os.getenv('GROQ_MAX_TOKENS', '100'))
 GROQ_RETRY_LIMIT = int(os.getenv('GROQ_RETRY_LIMIT', '3'))
 GROQ_RETRY_BASE_SECONDS = float(os.getenv('GROQ_RETRY_BASE_SECONDS', '2.0'))
+
+CARTESIA_API_KEY = os.getenv('CARTESIA_API_KEY')
+CARTESIA_VOICE_ID = os.getenv('CARTESIA_VOICE_ID')
+
+# Ensure Cartesia credentials are provided
+if not CARTESIA_API_KEY:
+    raise RuntimeError('CARTESIA_API_KEY is not set in the environment. Please add it to .env')
+if not CARTESIA_VOICE_ID:
+    raise RuntimeError('CARTESIA_VOICE_ID is not set in the environment. Please add it to .env')
 
 CHAT_PROVIDER = os.getenv('CHAT_PROVIDER', 'openai').lower()
 OPENAI_CHAT_MODEL = os.getenv('OPENAI_CHAT_MODEL', 'gpt-4')
@@ -182,17 +192,20 @@ async def voice_chat(
     # Create static directory if not exists
     os.makedirs("static", exist_ok=True)
     
-    # 1. Save uploaded file temporarily and retain raw bytes for STT upload
-    temp_wav_path = "static/temp_input.wav"
     audio_bytes = await file.read()
     print(f"Received uploaded audio bytes: {len(audio_bytes)}")
+    # Sarvam STT limit: 30 seconds (~2.5 MB for PCM WAV). Enforce limit to avoid API error.
+    MAX_AUDIO_BYTES = 2_500_000  # Approximate size for 30 sec audio.
+    if len(audio_bytes) > MAX_AUDIO_BYTES:
+        return JSONResponse(
+            status_code=400,
+            content={"error": "Uploaded audio exceeds 30 seconds limit. Please record a shorter message."}
+        )
     if not audio_bytes or len(audio_bytes) < 50:
         return JSONResponse(
             status_code=400,
             content={"error": "Uploaded audio is empty or invalid. Please try again."}
         )
-    with open(temp_wav_path, "wb") as f:
-        f.write(audio_bytes)
         
     # 2. Call Sarvam AI STT to transcribe the WAV audio
     sarvam_url = "https://api.sarvam.ai/speech-to-text"
@@ -236,91 +249,131 @@ async def voice_chat(
             f"{transcript}"
         )
 
-    # 3. Call Groq Chat Completions to generate response using GROQ_API_KEY
-    gpt_response_text = ""
-    async with httpx.AsyncClient() as client:
-        try:
-            messages = [
-                {"role": "system", "content": SYSTEM_MESSAGE},
-                {"role": "user", "content": user_prompt}
-            ]
-            response = await call_chat_api(client, messages)
-            if response.status_code == 200:
-                gpt_response_text = response.json()["choices"][0]["message"]["content"].strip()
-                print(f"Chat response: {gpt_response_text}")
-            elif response.status_code == 429:
-                retry_after = response.headers.get('Retry-After', '10')
-                print(f"Rate limit: {response.status_code} - {response.text}")
-                return JSONResponse(
-                    status_code=429,
-                    content={
-                        "error": "Rate limit exceeded. Please wait a few seconds and try again.",
-                        "retry_after": retry_after,
-                        "detail": response.text
-                    }
-                )
-            else:
-                print(f"Chat error: {response.status_code} - {response.text}")
-                return JSONResponse(
-                    status_code=response.status_code,
-                    content={"error": f"GPT response generation failed: {response.text}"}
-                )
-        except Exception as e:
-            print(f"Exception calling chat provider: {str(e)}")
-            return JSONResponse(
-                status_code=500,
-                content={"error": f"Error generating answer: {str(e)}"}
-            )
-            
-    # 4. Validate the generated text before generating audio
-    if not gpt_response_text:
-        print("Groq returned an empty response, skipping TTS.")
-        return JSONResponse(
-            status_code=500,
-            content={"error": "The AI response was empty. Please try again."}
-        )
+    # 3. Call Chat Completions with Streaming
+    async def event_generator():
+        # Yield transcript first
+        yield f"data: {json.dumps({'type': 'transcript', 'text': transcript})}\n\n"
 
-    # 5. Generate audio via Edge TTS
-    # Map selected voice to edge-tts voice code
-    edge_voice_map = {
-        "alloy": "en-US-JennyNeural",
-        "ash": "en-US-GuyNeural",
-        "ballad": "en-IN-NeerjaNeural", # Indian English female
-        "coral": "en-IN-PrabhatNeural", # Indian English male
-    }
-    
-    selected_voice = edge_voice_map.get(voice, "en-US-JennyNeural")
-    
-    # We generate a unique output file name to prevent browser caching issues
-    import time
-    output_audio_name = f"response_{int(time.time())}.mp3"
-    output_audio_path = f"static/{output_audio_name}"
-    
-    try:
-        communicate = edge_tts.Communicate(
-            text=gpt_response_text,
-            voice=selected_voice,
-            rate="+10%"
-        )
-        await communicate.save(output_audio_path)
-        if not os.path.exists(output_audio_path) or os.path.getsize(output_audio_path) == 0:
-            raise RuntimeError("Edge TTS did not produce an audio file.")
-        print(f"Generated TTS audio file: {output_audio_path} ({os.path.getsize(output_audio_path)} bytes)")
-    except Exception as e:
-        print(f"Edge TTS synthesis exception: {str(e)}")
-        return JSONResponse(
-            status_code=500,
-            content={"error": f"Speech synthesis failed: {str(e)}"}
-        )
+        gpt_response_text = ""
+        messages = [
+            {"role": "system", "content": SYSTEM_MESSAGE},
+            {"role": "user", "content": user_prompt}
+        ]
         
-    # Return both transcript, response text, and the URL to the generated MP3
-    return JSONResponse(
-        content={
-            "user_transcript": transcript,
-            "ai_response": gpt_response_text,
-            "audio_url": f"/static/{output_audio_name}"
-        }
-    )
+        try:
+            async with httpx.AsyncClient() as client:
+                if CHAT_PROVIDER == 'groq':
+                    gpt_url = "https://api.groq.com/openai/v1/chat/completions"
+                    gpt_headers = {
+                        "Authorization": f"Bearer {GROQ_API_KEY}",
+                        "Content-Type": "application/json",
+                    }
+                    gpt_payload = {
+                        "model": GROQ_MODEL,
+                        "messages": messages,
+                        "temperature": 0.7,
+                        "max_tokens": GROQ_MAX_TOKENS,
+                        "stream": True,
+                    }
+                else:
+                    gpt_url = "https://api.openai.com/v1/chat/completions"
+                    gpt_headers = {
+                        "Authorization": f"Bearer {OPENAI_API_KEY}",
+                        "Content-Type": "application/json",
+                    }
+                    gpt_payload = {
+                        "model": OPENAI_CHAT_MODEL,
+                        "messages": messages,
+                        "temperature": 0.7,
+                        "max_tokens": OPENAI_MAX_TOKENS,
+                        "stream": True,
+                    }
+
+                async with client.stream("POST", gpt_url, headers=gpt_headers, json=gpt_payload, timeout=20.0) as response:
+                    if response.status_code == 200:
+                        async for line in response.aiter_lines():
+                            if line.startswith("data: "):
+                                data_str = line[6:]
+                                if data_str.strip() == "[DONE]":
+                                    break
+                                try:
+                                    data_json = json.loads(data_str)
+                                    delta = data_json["choices"][0]["delta"].get("content", "")
+                                    if delta:
+                                        gpt_response_text += delta
+                                        yield f"data: {json.dumps({'type': 'text_delta', 'text': delta})}\n\n"
+                                except Exception as e:
+                                    pass
+                    elif response.status_code == 429:
+                        yield f"data: {json.dumps({'type': 'error', 'text': 'Rate limit exceeded. Please try again later.'})}\n\n"
+                        return
+                    else:
+                        yield f"data: {json.dumps({'type': 'error', 'text': f'Chat error {response.status_code}'})}\n\n"
+                        return
+        except Exception as e:
+            yield f"data: {json.dumps({'type': 'error', 'text': f'Exception calling chat provider: {str(e)}'})}\n\n"
+            return
+            
+        # 4. Validate generated text
+        if not gpt_response_text:
+            yield f"data: {json.dumps({'type': 'error', 'text': 'The AI response was empty. Please try again.'})}\n\n"
+            return
+
+        # 5. Generate audio via Cartesia TTS
+        try:
+            print(f"GPT response text before TTS: '{gpt_response_text}'")
+            
+            cartesia_url = "https://api.cartesia.ai/tts/bytes"
+            cartesia_headers = {
+                "Cartesia-Version": "2026-03-01",
+                "X-API-Key": CARTESIA_API_KEY,
+                "Content-Type": "application/json"
+            }
+            cartesia_payload = {
+                "model_id": "sonic-3.5",
+                "transcript": gpt_response_text,
+                "voice": {
+                    "mode": "id",
+                    "id": CARTESIA_VOICE_ID
+                },
+                "output_format": {
+                    "container": "wav",
+                    "encoding": "pcm_s16le",
+                    "sample_rate": 44100
+                },
+                "language": "hi",
+                "generation_config": {
+                    "speed": 1,
+                    "volume": 1
+                }
+            }
+            
+            async with httpx.AsyncClient() as client:
+                cartesia_response = await client.post(
+                    cartesia_url,
+                    headers=cartesia_headers,
+                    json=cartesia_payload,
+                    timeout=30.0
+                )
+                
+            if cartesia_response.status_code != 200:
+                raise RuntimeError(f"Cartesia API error: {cartesia_response.status_code} - {cartesia_response.text}")
+                
+            audio_data = cartesia_response.content
+            
+            if not audio_data:
+                raise RuntimeError("Cartesia TTS did not produce audio data.")
+            
+            b64_audio = base64.b64encode(audio_data).decode("utf-8")
+            data_uri = f"data:audio/wav;base64,{b64_audio}"
+            
+            # Finally yield the audio URL
+            yield f"data: {json.dumps({'type': 'audio_url', 'url': data_uri})}\n\n"
+        except Exception as e:
+            print(f"Cartesia TTS synthesis exception: {str(e)}")
+            yield f"data: {json.dumps({'type': 'error', 'text': f'Speech synthesis failed: {str(e)}'})}\n\n"
+            
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
 
@@ -372,26 +425,50 @@ async def initial_greeting(voice: str = "alloy"):
             content={"error": "The AI greeting was empty. Please try again."}
         )
 
-    edge_voice_map = {
-        "alloy": "en-US-JennyNeural",
-        "ash": "en-US-GuyNeural",
-        "ballad": "en-IN-NeerjaNeural",
-        "coral": "en-IN-PrabhatNeural",
-    }
-    selected_voice = edge_voice_map.get(voice, "en-US-JennyNeural")
-    import time
-    output_audio_name = f"greeting_{int(time.time())}.mp3"
-    output_audio_path = f"static/{output_audio_name}"
-
     try:
-        communicate = edge_tts.Communicate(
-            text=greeting_text,
-            voice=selected_voice,
-            rate="+10%"
-        )
-        await communicate.save(output_audio_path)
-        if not os.path.exists(output_audio_path) or os.path.getsize(output_audio_path) == 0:
-            raise RuntimeError("Edge TTS did not produce an audio file for the greeting.")
+        cartesia_url = "https://api.cartesia.ai/tts/bytes"
+        cartesia_headers = {
+            "Cartesia-Version": "2026-03-01",
+            "X-API-Key": CARTESIA_API_KEY,
+            "Content-Type": "application/json"
+        }
+        cartesia_payload = {
+            "model_id": "sonic-3.5",
+            "transcript": greeting_text,
+            "voice": {
+                "mode": "id",
+                "id": CARTESIA_VOICE_ID
+            },
+            "output_format": {
+                "container": "wav",
+                "encoding": "pcm_s16le",
+                "sample_rate": 44100
+            },
+            "language": "hi",
+            "generation_config": {
+                "speed": 1,
+                "volume": 1
+            }
+        }
+        
+        async with httpx.AsyncClient() as client:
+            cartesia_response = await client.post(
+                cartesia_url,
+                headers=cartesia_headers,
+                json=cartesia_payload,
+                timeout=30.0
+            )
+            
+        if cartesia_response.status_code != 200:
+            raise RuntimeError(f"Cartesia API error: {cartesia_response.status_code} - {cartesia_response.text}")
+            
+        audio_data = cartesia_response.content
+                
+        if not audio_data:
+            raise RuntimeError("Cartesia TTS did not produce audio data for the greeting.")
+            
+        b64_audio = base64.b64encode(audio_data).decode("utf-8")
+        data_uri = f"data:audio/wav;base64,{b64_audio}"
     except Exception as e:
         return JSONResponse(
             status_code=500,
@@ -401,7 +478,7 @@ async def initial_greeting(voice: str = "alloy"):
     return JSONResponse(
         content={
             "ai_response": greeting_text,
-            "audio_url": f"/static/{output_audio_name}"
+            "audio_url": data_uri
         }
     )
 
